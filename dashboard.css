@@ -34,47 +34,7 @@
 }
 .rq-brand { font-size: 1.18rem; font-weight: 750; letter-spacing: -.035em; }
 .rq-header small { margin-left: auto; color: var(--rq-muted); font-size: .82rem; }
-.rq-hero {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  height: 100%;
-  min-height: 288px;
-  border-radius: 20px;
-  color: white;
-  background: linear-gradient(125deg, #0b2337 0%, #0c3546 62%, #0d4d53 100%);
-  padding: clamp(1.25rem, 4vw, 2.65rem);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-.rq-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 0 43%;
-  z-index: -1;
-  background:
-    linear-gradient(90deg, #0c3345, transparent 55%),
-    radial-gradient(circle, #9cefd7 1px, transparent 1.6px);
-  background-size: 100%, 19px 19px;
-  opacity: .25;
-}
-.rq-hero h1 {
-  color: #fff;
-  font-size: clamp(2.15rem, 4.2vw, 3.65rem);
-  line-height: 1.04;
-  letter-spacing: -.055em;
-  margin: 0 0 .7rem;
-  padding: 0;
-  max-width: 510px;
-}
-.rq-hero p { color: #d5ebed; max-width: 400px; margin: 0; font-size: 1rem; }
-.st-key-intro [data-testid="stVerticalBlockBorderWrapper"] {
-  border-radius: 20px;
-  background: #fff;
-  border-color: var(--rq-line);
-}
-.st-key-intro [data-testid="stFileUploaderDropzone"] {
+.st-key-upload-card [data-testid="stFileUploaderDropzone"] {
   border: 1px dashed #a0bcbf;
   border-radius: 13px;
   background: #f2f8f8;
@@ -106,9 +66,6 @@
 @media (max-width: 700px) {
   [data-testid="stMainBlockContainer"] { padding-top: 1.65rem; }
   .rq-header small { display: none; }
-  .rq-hero { min-height: 205px; }
-  .st-key-intro [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
-  .st-key-intro [data-testid="stColumn"] { flex: 1 1 100%; min-width: 0; }
   [class*="st-key-plan-metrics-"] [data-testid="stHorizontalBlock"], .st-key-instance-metrics [data-testid="stHorizontalBlock"] {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -123,4 +80,16 @@
 .st-key-upload-card {
   background: #fff;
   border-radius: 16px;
+}
+
+.st-key-upload-card [data-testid="stFileUploaderDropzone"] button {
+  background: #087d71;
+  color: #fff;
+  border-color: #087d71;
+  min-height: 44px;
+  font-weight: 700;
+}
+.st-key-upload-card [data-testid="stFileUploaderDropzone"] button:hover {
+  background: #09685f;
+  color: #fff;
 }

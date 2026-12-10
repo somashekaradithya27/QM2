@@ -190,29 +190,16 @@ def select_input():
             <small>Delivery route planner</small>
         </header>
     """)
-    if st.session_state.get(upload_key()) is not None or st.session_state.get("demo-active"):
-        with st.container(border=True, key="active-input"):
-            upload = network_picker()
-    else:
-        with st.container(key="intro"):
-            hero, inputs = st.columns([1.35, 1], vertical_alignment="center")
-            with hero:
-                st.html("""
-                    <section class="rq-hero">
-                        <h1>Plan better<br>delivery routes.</h1>
-                        <p>Find feasible routes, inspect every stop and compare how vehicle capacity affects your fleet.</p>
-                    </section>
-                """)
-            with inputs, st.container(border=True, key="upload-card"):
-                st.subheader("Choose a delivery network")
-                upload = network_picker()
-    return upload
+    with st.container(border=True, key="upload-card"):
+        st.header("Upload your routing file")
+        return network_picker()
 
 
 def network_picker():
     upload = st.file_uploader(
-        "Upload a .vrp file", type=["vrp"], key=upload_key(),
-        help="Use a single-depot CVRP file with EUC_2D distances.",
+        "Choose a .vrp file", type=["vrp"], key=upload_key(),
+        help="Select a single-depot CVRP file with EUC_2D distances. The supplied Instance_1.vrp, "
+             "Instance_2.vrp, and Instance_3.vrp files are compatible.",
     )
     if upload is not None:
         st.session_state["demo-active"] = False
@@ -221,7 +208,7 @@ def network_picker():
         if st.button("Clear demo", width="stretch"):
             st.session_state["demo-active"] = False
             st.rerun()
-    elif st.button("Try demo network", type="primary", width="stretch"):
+    elif st.button("Try demo network"):
         st.session_state["demo-active"] = True
         st.session_state["demo-run-requested"] = True
         st.rerun()
