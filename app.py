@@ -174,6 +174,14 @@ def run_plan(instance, mode, capacity=None):
             st.error(str(exc))
 
 
+def upload_key():
+    return f"vrp-file-{st.session_state.get('upload-version', 0)}"
+
+
+def replace_file():
+    st.session_state["upload-version"] = st.session_state.get("upload-version", 0) + 1
+
+
 def select_input():
     st.html("""
         <header class="rq-header">
@@ -182,8 +190,8 @@ def select_input():
             <small>Delivery route planner</small>
         </header>
     """)
-    if st.session_state.get("vrp-file") is not None or st.session_state.get("demo-active"):
-        with st.expander("Change delivery network"):
+    if st.session_state.get(upload_key()) is not None or st.session_state.get("demo-active"):
+        with st.container(border=True, key="active-input"):
             upload = network_picker()
     else:
         with st.container(key="intro"):
@@ -203,11 +211,12 @@ def select_input():
 
 def network_picker():
     upload = st.file_uploader(
-        "Upload a .vrp file", type=["vrp"], key="vrp-file",
+        "Upload a .vrp file", type=["vrp"], key=upload_key(),
         help="Use a single-depot CVRP file with EUC_2D distances.",
     )
     if upload is not None:
         st.session_state["demo-active"] = False
+        st.button("Replace file", on_click=replace_file)
     elif st.session_state.get("demo-active"):
         if st.button("Clear demo", width="stretch"):
             st.session_state["demo-active"] = False

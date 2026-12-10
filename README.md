@@ -6,7 +6,7 @@ RouteIQ solves single-depot, homogeneous capacitated vehicle routing instances. 
 
 1. Upload an instance and select **Optimize routes**. To explore with synthetic data, select **Try demo network**. The demo runs the same solver on a small example.
 2. Use **Vehicle to inspect** to focus the map and vehicle details on a single route. Download the stop-by-stop CSV or the full JSON plan from the route workspace.
-3. Open **Compare capacity** to try a different vehicle capacity and see how distance and the number of vehicles change. Use **Change delivery network** to replace or remove the active input.
+3. Open **Compare capacity** to try a different vehicle capacity and see how distance and the number of vehicles change. The upload control at the top stays available to replace or remove the active input.
 
 ## Run locally
 
