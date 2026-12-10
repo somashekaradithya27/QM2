@@ -12,11 +12,13 @@ from plotly.colors import qualitative
 import streamlit as st
 
 from routing import calculate
+from solver import BENCHMARK_TIME
 from vrp import InputError, Instance, parse_vrp
 
 
 PALETTE = qualitative.Dark24
 ACCENT = "#087d71"
+QUICK_TIME = 10.0
 CHART_OPTIONS = {"displaylogo": False, "scrollZoom": False}
 DEMO = Instance(
     "Example delivery network",
@@ -90,12 +92,12 @@ def utilization_label(utilization):
 
 
 def show_fleet(audit, capacity, selected, mode):
-    utilization, spare, lower_bound = fleet_metrics(audit.routes, capacity)
+    _, spare, lower_bound = fleet_metrics(audit.routes, capacity)
+    total_capacity = len(audit.routes) * capacity
     with st.container(key=f"plan-metrics-{mode}-fleet"):
-        load, reserve, minimum = st.columns(3)
-        load.metric("Fleet utilization", utilization_label(utilization),
-                    help="Total load divided by the combined capacity of all vehicles used.")
-        reserve.metric("Spare capacity", f"{spare:,}", help="Unused capacity across the vehicles in this plan.")
+        load, available, minimum = st.columns(3)
+        load.metric("Load assigned", f"{total_capacity - spare:,}")
+        available.metric("Total fleet capacity", f"{total_capacity:,}")
         minimum.metric("Capacity lower bound", lower_bound,
                        help="Minimum implied by total demand and vehicle capacity. Packing constraints can require more vehicles.")
 
@@ -132,18 +134,25 @@ def show_vehicle_stops(instance, route, selected):
     ], hide_index=True, width="stretch")
 
 
-def show_plan(instance, result, audit, mode):
+def show_plan(instance, result, audit, mode, budget):
     if audit is None:
         st.warning(result.status)
         return
 
+    utilization, spare, _ = fleet_metrics(audit.routes, result.capacity)
     with st.container(key=f"plan-metrics-{mode}"):
-        distance, vehicles, timing, validation = st.columns(4)
+        distance, vehicles, capacity_used, reserve = st.columns(4)
         distance.metric("Total distance", f"{audit.distance:,}")
         vehicles.metric("Vehicles used", len(audit.routes))
-        timing.metric("Optimization time", f"{result.elapsed:.3f} s")
-        validation.metric("Feasibility", "Verified", help="Customer coverage, depot stops, capacity, and distance were checked independently.")
-    st.caption(f"Best plan found at {result.best_at:.3f} s · Capacity {result.capacity:,} per vehicle")
+        capacity_used.metric("Fleet capacity used", utilization_label(utilization),
+                             help="Total assigned load divided by total capacity of the vehicles used.")
+        reserve.metric("Spare capacity", f"{spare:,}", help="Combined unused capacity in this plan.")
+    label = "Quick plan" if budget == QUICK_TIME else "Full benchmark"
+    if mode == "scenario":
+        label = "Capacity scenario"
+    st.html(f'<div class="rq-result-meta"><strong class="rq-verified">Verified</strong>'
+            f'<span>{label} · {result.elapsed:.2f} s elapsed · Best at {result.best_at:.2f} s'
+            f' · {result.capacity:,} capacity per vehicle</span></div>')
 
     with st.container(border=True, key=f"route-tools-{mode}"):
         with st.container(key=f"route-actions-{mode}"):
@@ -220,23 +229,24 @@ def compare(baseline, alternative):
         ("Spare capacity", original_spare, scenario_spare),
     )
     rows = [
-        {"Measure": label, "Benchmark": f"{before:,}", "Scenario": f"{after:,}", "Change": f"{after - before:+,}"}
+        {"Measure": label, "Original plan": f"{before:,}", "Scenario": f"{after:,}", "Change": f"{after - before:+,}"}
         for label, before, after in metrics
     ]
     use_change = "—"
     if original_use is not None and scenario_use is not None:
         use_change = f"{100 * (scenario_use - original_use):+.1f} pp"
-    rows.append({"Measure": "Fleet utilization", "Benchmark": utilization_label(original_use),
+    rows.append({"Measure": "Fleet utilization", "Original plan": utilization_label(original_use),
                  "Scenario": utilization_label(scenario_use), "Change": use_change})
     st.dataframe(rows, hide_index=True, width="stretch")
     st.caption("Each column shows a separately optimized plan. Utilization changes use percentage points (pp).")
 
 
-def run_plan(instance, mode, capacity=None):
+def run_plan(instance, mode, budget, capacity=None):
     st.session_state.pop(f"{mode}-route", None)
     with st.spinner("Optimizing routes and checking feasibility…"):
         try:
-            st.session_state[mode] = calculate(instance, capacity=capacity)
+            st.session_state[mode] = calculate(instance, capacity=capacity, time_limit=budget)
+            st.session_state[f"{mode}-limit"] = budget
         except RuntimeError as exc:
             st.session_state.pop(mode, None)
             st.error(str(exc))
@@ -291,7 +301,8 @@ def main():
     demo_enabled = st.session_state.get("demo-active", False)
     fingerprint = "demo" if demo_enabled else sha256(data).hexdigest() if data is not None else None
     if fingerprint != st.session_state.get("file-hash"):
-        for key in ("benchmark", "scenario", "benchmark-route", "scenario-route", "scenario-capacity"):
+        for key in ("benchmark", "scenario", "benchmark-limit", "scenario-limit",
+                    "benchmark-route", "scenario-route", "scenario-capacity"):
             st.session_state.pop(key, None)
         st.session_state["file-hash"] = fingerprint
     if data is None and not demo_enabled:
@@ -313,18 +324,27 @@ def main():
 
     benchmark_tab, scenario_tab = st.tabs(["Route plan", "Compare capacity"])
     with benchmark_tab:
-        st.caption("Default benchmark · Original capacity · Unrestricted fleet · Up to 30 seconds")
         run_demo = st.session_state.pop("demo-run-requested", False)
-        caption = "Optimize again" if "benchmark" in st.session_state else "Optimize routes"
-        if st.button(caption, key="run-benchmark", type="primary") or (run_demo and demo_enabled):
-            run_plan(instance, "benchmark")
+        with st.container(border=True, key="plan-actions"):
+            quick, full = st.columns(2)
+            run_quick = quick.button("Quick plan · up to 10 s", key="run-quick", type="primary", width="stretch")
+            run_full = full.button("Full benchmark · up to 30 s", key="run-benchmark", width="stretch")
+            st.caption("Both use the original capacity and verify every route. The full benchmark gives the search more time.")
+        if run_quick or (run_demo and demo_enabled):
+            run_plan(instance, "benchmark", QUICK_TIME)
+        elif run_full:
+            run_plan(instance, "benchmark", BENCHMARK_TIME)
         if "benchmark" in st.session_state:
-            show_plan(instance, *st.session_state["benchmark"], "benchmark")
+            show_plan(instance, *st.session_state["benchmark"], "benchmark",
+                      st.session_state.get("benchmark-limit", BENCHMARK_TIME))
 
     with scenario_tab:
         st.write("Change vehicle capacity to see the effect on distance and vehicles used.")
+        budget = st.session_state.get("benchmark-limit", QUICK_TIME)
         if "benchmark" not in st.session_state:
-            st.caption("Run the default benchmark in Route plan to see both results side by side.")
+            st.caption("Create an original route plan to see both results side by side.")
+        else:
+            st.caption(f"Uses the same {budget:.0f}-second limit as your original plan for a fairer comparison.")
         capacity_text = st.text_input("Scenario vehicle capacity", value=str(instance.capacity),
                                       key="scenario-capacity", width=290)
         try:
@@ -335,15 +355,15 @@ def main():
             new_capacity = None
             st.error("Enter a positive whole number for vehicle capacity.")
         if st.button("Run capacity scenario", type="primary", disabled=new_capacity is None):
-            run_plan(instance, "scenario", capacity=new_capacity)
+            run_plan(instance, "scenario", budget, capacity=new_capacity)
         if "scenario" in st.session_state:
             result, audit = st.session_state["scenario"]
-            if result.capacity != new_capacity:
-                st.info("Run the scenario to update the plan for the selected capacity.")
+            if result.capacity != new_capacity or st.session_state.get("scenario-limit") != budget:
+                st.info("Run the scenario again to match the selected capacity and time limit.")
             else:
                 if "benchmark" in st.session_state:
                     compare(st.session_state["benchmark"], (result, audit))
-                show_plan(instance, result, audit, "scenario")
+                show_plan(instance, result, audit, "scenario", budget)
 
 
 if __name__ == "__main__":

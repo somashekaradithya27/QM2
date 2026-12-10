@@ -1,12 +1,12 @@
 # RouteIQ
 
-RouteIQ solves single-depot, homogeneous capacitated vehicle routing instances. Upload a compatible `.vrp` file and run the default benchmark, then inspect verified routes and compare vehicle capacity scenarios.
+RouteIQ solves single-depot, homogeneous capacitated vehicle routing instances. Upload a compatible `.vrp` file, choose a quick plan or the full benchmark, then inspect verified routes and compare vehicle capacity scenarios.
 
 ## Use the app
 
-1. Upload an instance and select **Optimize routes**. To explore with synthetic data, select **Try demo network**. The demo runs the same solver on a small example.
-2. In **Fleet overview**, inspect utilization, spare capacity, and the fleet-size lower bound implied by demand. Use **Vehicle to inspect** to highlight a route and see a stop-by-stop table. Download the CSV or full JSON plan from the same toolbar.
-3. Open **Compare capacity** to see how distance, vehicle count, and fleet utilization change. The upload control at the top stays available to replace or remove the active input.
+1. Upload an instance and choose **Quick plan** for a 10-second limit or **Full benchmark** for the 30-second default benchmark. A shorter search can return a longer route. **Try demo network** runs the quick planner on a synthetic example.
+2. Read the fleet capacity used and spare capacity next to total distance and vehicles used. **Fleet overview** shows load by vehicle. Use **Vehicle to inspect** to highlight a route and see its stops. Download the CSV or full JSON plan from the same toolbar.
+3. Open **Compare capacity** to see how distance, vehicle count, and fleet utilization change. A scenario uses the same time limit as the original plan when one exists. The upload control stays available at the top.
 
 ## Run locally
 

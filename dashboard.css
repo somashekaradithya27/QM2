@@ -34,6 +34,26 @@
 }
 .rq-brand { font-size: 1.18rem; font-weight: 750; letter-spacing: -.035em; }
 .rq-header small { margin-left: auto; color: var(--rq-muted); font-size: .82rem; }
+.st-key-plan-actions {
+  background: #eef6f5;
+  border-radius: 14px;
+}
+.st-key-plan-actions [data-testid="stButton"] button { min-height: 48px; }
+.rq-result-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .7rem;
+  color: var(--rq-muted);
+  font-size: .87rem;
+}
+.rq-verified {
+  padding: .24rem .6rem;
+  border-radius: 999px;
+  background: #d9f3ea;
+  color: #075b4e;
+  font-weight: 700;
+}
 .st-key-upload-card [data-testid="stFileUploaderDropzone"] {
   border: 1px dashed #a0bcbf;
   border-radius: 13px;
