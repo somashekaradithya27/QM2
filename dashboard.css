@@ -58,7 +58,13 @@
   font-weight: 650;
 }
 [data-testid="stTabs"] [role="tablist"] { gap: .8rem; }
-[data-testid="stTabs"] [role="tab"] { min-height: 44px; }
+[data-testid="stTabs"] [role="tab"] { min-height: 44px; padding-inline: .45rem; }
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] {
+  color: #066a60;
+  font-weight: 700;
+}
+[class*="st-key-route-tools-"] { background: #fff; border-radius: 16px; }
+[class*="st-key-route-actions-"] [data-testid="stDownloadButton"] button { min-height: 44px; }
 [data-testid="stDataFrame"], [data-testid="stPlotlyChart"] {
   border-radius: 13px;
   overflow: hidden;
@@ -72,6 +78,14 @@
     gap: .45rem;
   }
   [class*="st-key-plan-metrics-"] [data-testid="stColumn"], .st-key-instance-metrics [data-testid="stColumn"] { width: 100%; }
+  [class*="st-key-route-actions-"] [data-testid="stHorizontalBlock"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .55rem;
+  }
+  [class*="st-key-route-actions-"] [data-testid="stColumn"] { width: 100%; }
+  [class*="st-key-route-actions-"] [data-testid="stColumn"]:first-child { grid-column: 1 / -1; }
+  [data-testid="stTabs"] [role="tablist"] { gap: .2rem; flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }

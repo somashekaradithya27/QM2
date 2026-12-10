@@ -76,6 +76,62 @@ def plan_csv(instance, audit, capacity):
     return content.getvalue()
 
 
+def fleet_metrics(routes, capacity):
+    """Summarize capacity using only the audited routes and their assigned loads."""
+    served_load = sum(route.load for route in routes)
+    available = len(routes) * capacity
+    utilization = served_load / available if available else None
+    lower_bound = max(1, (served_load + capacity - 1) // capacity) if routes else 0
+    return utilization, available - served_load, lower_bound
+
+
+def utilization_label(utilization):
+    return f"{utilization:.1%}" if utilization is not None else "—"
+
+
+def show_fleet(audit, capacity, selected, mode):
+    utilization, spare, lower_bound = fleet_metrics(audit.routes, capacity)
+    with st.container(key=f"plan-metrics-{mode}-fleet"):
+        load, reserve, minimum = st.columns(3)
+        load.metric("Fleet utilization", utilization_label(utilization),
+                    help="Total load divided by the combined capacity of all vehicles used.")
+        reserve.metric("Spare capacity", f"{spare:,}", help="Unused capacity across the vehicles in this plan.")
+        minimum.metric("Capacity lower bound", lower_bound,
+                       help="Minimum implied by total demand and vehicle capacity. Packing constraints can require more vehicles.")
+
+    if not audit.routes:
+        st.info("This plan uses no vehicles.")
+        return
+    st.subheader("How full is each vehicle?")
+    vehicle_ids = list(range(1, len(audit.routes) + 1))
+    labels = [f"Vehicle {index}" for index in vehicle_ids]
+    colors = [ACCENT if not selected or index == selected else "#a6bdc4" for index in vehicle_ids]
+    figure = go.Figure(go.Bar(
+        x=vehicle_ids, y=[100 * route.load / capacity for route in audit.routes],
+        marker_color=colors, customdata=[(label, route.load, capacity - route.load)
+                                        for label, route in zip(labels, audit.routes)],
+        hovertemplate="%{customdata[0]}<br>Capacity used %{y:.1f}%"
+                      "<br>Load %{customdata[1]}<br>Spare %{customdata[2]}<extra></extra>",
+    ))
+    figure.update_layout(height=295, margin={"l": 12, "r": 12, "t": 14, "b": 10},
+                         xaxis={"title": "Vehicle number", "dtick": max(1, len(vehicle_ids) // 10)},
+                         yaxis={"title": "Capacity used", "range": [0, 105], "ticksuffix": "%"},
+                         plot_bgcolor="#f2f8f9", paper_bgcolor="#ffffff")
+    st.plotly_chart(figure, width="stretch", config=CHART_OPTIONS)
+
+
+def show_vehicle_stops(instance, route, selected):
+    demands = dict(zip(instance.ids, instance.demand))
+    depot = instance.ids[0]
+    st.markdown(f"**Vehicle {selected} visit sequence**")
+    st.dataframe([
+        {"Visit order": index, "Node ID": node,
+         "Stop": "Depot departure" if index == 0 else "Depot return" if node == depot else "Customer",
+         "Demand": demands[node]}
+        for index, node in enumerate(route.sequence)
+    ], hide_index=True, width="stretch")
+
+
 def show_plan(instance, result, audit, mode):
     if audit is None:
         st.warning(result.status)
@@ -89,8 +145,9 @@ def show_plan(instance, result, audit, mode):
         validation.metric("Feasibility", "Verified", help="Customer coverage, depot stops, capacity, and distance were checked independently.")
     st.caption(f"Best plan found at {result.best_at:.3f} s · Capacity {result.capacity:,} per vehicle")
 
-    with st.container(border=True):
-        filters, csv_action, json_action = st.columns([2.4, 1, 1], vertical_alignment="bottom")
+    with st.container(border=True, key=f"route-tools-{mode}"):
+        with st.container(key=f"route-actions-{mode}"):
+            filters, csv_action, json_action = st.columns([2.4, 1, 1], vertical_alignment="bottom")
         selected = filters.selectbox(
             "Vehicle to inspect", range(len(audit.routes) + 1), key=f"{mode}-route",
             format_func=lambda index: "All vehicles" if index == 0 else f"Vehicle {index}",
@@ -106,10 +163,14 @@ def show_plan(instance, result, audit, mode):
             width="stretch",
         )
 
-        routes_tab, details_tab, progress_tab = st.tabs(["Route map", "Vehicle details", "Search progress"])
+        routes_tab, fleet_tab, details_tab, progress_tab = st.tabs([
+            "Route map", "Fleet overview", "Vehicle details", "Search progress",
+        ])
         with routes_tab:
             st.caption("The teal diamond marks the depot. Hover over a stop for its visit order and demand.")
             st.plotly_chart(route_map(instance, audit.routes, selected), width="stretch", config=CHART_OPTIONS)
+        with fleet_tab:
+            show_fleet(audit, result.capacity, selected, mode)
         with details_tab:
             if audit.routes:
                 rows = []
@@ -127,8 +188,7 @@ def show_plan(instance, result, audit, mode):
                     "Visit sequence": st.column_config.TextColumn(width="large"),
                 })
                 if selected:
-                    st.markdown(f"**Vehicle {selected} visit sequence**")
-                    st.write(rows[0]["Visit sequence"])
+                    show_vehicle_stops(instance, audit.routes[selected - 1], selected)
             else:
                 st.info("This instance has no customers to visit.")
         with progress_tab:
@@ -151,17 +211,25 @@ def compare(baseline, alternative):
     if original_audit is None or scenario_audit is None:
         return
     st.subheader("Impact of changing vehicle capacity")
+    original_use, original_spare, _ = fleet_metrics(original_audit.routes, original.capacity)
+    scenario_use, scenario_spare, _ = fleet_metrics(scenario_audit.routes, scenario.capacity)
     metrics = (
         ("Vehicle capacity", original.capacity, scenario.capacity),
         ("Total distance", original.distance, scenario.distance),
         ("Vehicles used", len(original.routes), len(scenario.routes)),
+        ("Spare capacity", original_spare, scenario_spare),
     )
     rows = [
-        {"Measure": label, "Benchmark": before, "Scenario": after, "Change": f"{after - before:+,}"}
+        {"Measure": label, "Benchmark": f"{before:,}", "Scenario": f"{after:,}", "Change": f"{after - before:+,}"}
         for label, before, after in metrics
     ]
+    use_change = "—"
+    if original_use is not None and scenario_use is not None:
+        use_change = f"{100 * (scenario_use - original_use):+.1f} pp"
+    rows.append({"Measure": "Fleet utilization", "Benchmark": utilization_label(original_use),
+                 "Scenario": utilization_label(scenario_use), "Change": use_change})
     st.dataframe(rows, hide_index=True, width="stretch")
-    st.caption("Each column shows a separately optimized plan using the capacity shown.")
+    st.caption("Each column shows a separately optimized plan. Utilization changes use percentage points (pp).")
 
 
 def run_plan(instance, mode, capacity=None):
