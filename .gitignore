@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.vrp
+NOTE.md
+*.log
+benchmark-results/
+.env
+.env.*
+.streamlit/secrets.toml
+PROBLEM_STATEMENT.md
+MANDATORY_PROJECT_REQUIREMENTS.md
